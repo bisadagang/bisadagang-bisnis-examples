@@ -158,8 +158,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cek nama rekening, e-wallet, atau akun game
-         * @description Cek nama transfer bank, e-wallet, dan produk top-up game tertentu (Mobile Legends dan Free Fire) gratis tanpa memotong saldo. Untuk game, cek bersifat opsional; account_check_id hanya digunakan untuk transaksi nominal bebas. check_id berlaku 30 menit untuk produk dan tujuan yang sama. Di sandbox, tujuan game berakhiran 0006 menghasilkan ACCOUNT_NOT_FOUND; tujuan game lainnya menghasilkan PELANGGAN SANDBOX. Batas default 60 request per menit per Mitra Bisnis dan environment.
+         * Cek nama rekening, e-wallet, akun game, atau pelanggan PLN
+         * @description Cek nama untuk transfer bank, e-wallet, game tertentu (Mobile Legends dan Free Fire), dan token PLN prabayar. Cek gratis dan tidak memotong saldo. Produk lain menghasilkan 422 PRODUCT_NOT_SUPPORTED.
+         *
+         *     check_id berlaku 7 hari untuk produk dan tujuan yang sama. Cek bersifat opsional untuk top-up game dan token PLN nominal tetap. Token PLN nominal tetap bisa langsung dibeli tanpa account_check_id.
+         *
+         *     Di sandbox, tujuan game dan token PLN berakhiran 0006 menghasilkan 422 ACCOUNT_NOT_FOUND. Untuk akhiran lain, account_name berisi PELANGGAN SANDBOX. Respons sandbox token PLN tidak memuat details. Batas default 60 request per menit per Mitra Bisnis dan environment.
          */
         post: operations["checkAccount"];
         delete?: never;
@@ -525,9 +529,9 @@ export interface components {
             customer_no: string;
         };
         AccountCheckRequest: {
-            /** @description Kode produk transfer bank, e-wallet, atau top-up game yang didukung, misalnya MOBILG10 atau FREEFG10. */
+            /** @description Kode produk transfer bank, e-wallet, game yang didukung, atau token PLN prabayar seperti PLN50. */
             product_code: string;
-            /** @description Tujuan 4–20 angka sebagai string, sama dengan transaksi prabayar. Mobile Legends: user ID langsung diikuti zone ID tanpa pemisah; Free Fire: player ID saja. */
+            /** @description Tujuan 4–20 angka sebagai string, sama dengan transaksi prabayar. Untuk token PLN, gunakan nomor meter atau nomor pelanggan. Untuk Mobile Legends, gabungkan user ID dan zone ID tanpa pemisah. Untuk Free Fire, gunakan player ID. */
             customer_no: string;
         };
         BillInquiry: {
@@ -570,10 +574,20 @@ export interface components {
             check_id: string;
             product_code: string;
             customer_no: string;
-            /** @description Nama pemilik rekening, e-wallet, atau akun game. */
+            /** @description Nama pemilik rekening, e-wallet, akun game, atau nama pelanggan PLN. Jika akun DANA atau ShopeePay tidak memiliki nama, isinya bisa berupa nomor ponsel. */
             account_name: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Waktu kedaluwarsa hasil cek (7 hari).
+             */
             expires_at: string;
+            /** @description Opsional untuk token PLN prabayar. Hanya muncul jika tarif dan daya keduanya valid. */
+            details?: {
+                /** @description Golongan tarif pelanggan PLN. */
+                tarif: string;
+                /** @description Daya pelanggan PLN dalam VA. */
+                daya: number;
+            };
         };
         /** @description Isi salah satu ID yang tidak kosong setelah trim. Untuk reason other, note wajib berisi setidaknya 10 karakter setelah trim. */
         CreateComplaint: {

@@ -29,8 +29,9 @@ info:
 
     - …0005 — Pending terus, tanpa status akhir.
 
-    - …0006 — Inquiry tagihan mengembalikan INQUIRY_FAILED. Cek nama, termasuk akun game,
-    mengembalikan ACCOUNT_NOT_FOUND. Tujuan game lainnya mengembalikan PELANGGAN SANDBOX.
+    - …0006 — Inquiry tagihan mengembalikan INQUIRY_FAILED. Cek nama, termasuk akun game dan token
+    PLN prabayar, mengembalikan ACCOUNT_NOT_FOUND (422). Tujuan game dan token PLN dengan akhiran
+    lain mengembalikan PELANGGAN SANDBOX.
 
 
     ### Signature request
@@ -996,14 +997,21 @@ paths:
       operationId: checkAccount
       tags:
         - Transaksi
-      summary: Cek nama rekening, e-wallet, atau akun game
+      summary: Cek nama rekening, e-wallet, akun game, atau pelanggan PLN
       description: >-
-        Cek nama transfer bank, e-wallet, dan produk top-up game tertentu (Mobile Legends dan Free
-        Fire) gratis tanpa memotong saldo. Untuk game, cek bersifat opsional; account_check_id hanya
-        digunakan untuk transaksi nominal bebas. check_id berlaku 30 menit untuk produk dan tujuan
-        yang sama. Di sandbox, tujuan game berakhiran 0006 menghasilkan ACCOUNT_NOT_FOUND; tujuan
-        game lainnya menghasilkan PELANGGAN SANDBOX. Batas default 60 request per menit per Mitra
-        Bisnis dan environment.
+        Cek nama untuk transfer bank, e-wallet, game tertentu (Mobile Legends dan Free Fire), dan
+        token PLN prabayar. Cek gratis dan tidak memotong saldo. Produk lain menghasilkan 422
+        PRODUCT_NOT_SUPPORTED.
+
+
+        check_id berlaku 7 hari untuk produk dan tujuan yang sama. Cek bersifat opsional untuk
+        top-up game dan token PLN nominal tetap. Token PLN nominal tetap bisa langsung dibeli tanpa
+        account_check_id.
+
+
+        Di sandbox, tujuan game dan token PLN berakhiran 0006 menghasilkan 422 ACCOUNT_NOT_FOUND.
+        Untuk akhiran lain, account_name berisi PELANGGAN SANDBOX. Respons sandbox token PLN tidak
+        memuat details. Batas default 60 request per menit per Mitra Bisnis dan environment.
       externalDocs:
         url: https://bisnis.bisadagang.com/docs/api/transaksi#cek-nama
       requestBody:
@@ -1023,6 +1031,11 @@ paths:
                 value:
                   product_code: FREEFG10
                   customer_no: '123456789'
+              plnPrepaid:
+                summary: Token PLN prabayar
+                value:
+                  product_code: PLN50
+                  customer_no: '01234567890'
       responses:
         '200':
           description: Request berhasil.
@@ -1071,6 +1084,20 @@ paths:
                       customer_no: '123456789'
                       account_name: PELANGGAN SANDBOX
                       expires_at: '2026-11-18T10:05:30.000Z'
+                    request_id: a1b2c3d4e5
+                plnPrepaid:
+                  summary: Token PLN prabayar dengan tarif dan daya
+                  value:
+                    success: true
+                    data:
+                      check_id: afe907dc-d410-4070-8217-f7d48e1d0d45
+                      product_code: PLN50
+                      customer_no: '01234567890'
+                      account_name: PELANGGAN CONTOH
+                      expires_at: '2026-12-17T10:30:00.000Z'
+                      details:
+                        tarif: R1
+                        daya: 1300
                     request_id: a1b2c3d4e5
         '400':
           $ref: '#/components/responses/Error400'
@@ -1141,16 +1168,6 @@ paths:
                   - success
                   - error
                   - request_id
-              examples:
-                produkTidakDidukung:
-                  summary: Produk tidak didukung
-                  value:
-                    success: false
-                    error:
-                      code: PRODUCT_NOT_SUPPORTED
-                      message: Cek nama hanya untuk produk transfer bank, e-wallet, dan game tertentu.
-                      details: null
-                    request_id: a1b2c3d4e5
         '429':
           $ref: '#/components/responses/Error429'
         '500':
@@ -3083,14 +3100,15 @@ components:
           type: string
           pattern: ^\s*[A-Za-z0-9]{1,20}\s*$
           description: >-
-            Kode produk transfer bank, e-wallet, atau top-up game yang didukung, misalnya MOBILG10
-            atau FREEFG10.
+            Kode produk transfer bank, e-wallet, game yang didukung, atau token PLN prabayar seperti
+            PLN50.
         customer_no:
           type: string
           pattern: ^\s*[0-9]{4,20}\s*$
           description: >-
-            Tujuan 4–20 angka sebagai string, sama dengan transaksi prabayar. Mobile Legends: user
-            ID langsung diikuti zone ID tanpa pemisah; Free Fire: player ID saja.
+            Tujuan 4–20 angka sebagai string, sama dengan transaksi prabayar. Untuk token PLN,
+            gunakan nomor meter atau nomor pelanggan. Untuk Mobile Legends, gabungkan user ID dan
+            zone ID tanpa pemisah. Untuk Free Fire, gunakan player ID.
       required:
         - product_code
         - customer_no
@@ -3214,10 +3232,26 @@ components:
           pattern: ^[0-9]{4,20}$
         account_name:
           type: string
-          description: Nama pemilik rekening, e-wallet, atau akun game.
+          description: >-
+            Nama pemilik rekening, e-wallet, akun game, atau nama pelanggan PLN. Jika akun DANA atau
+            ShopeePay tidak memiliki nama, isinya bisa berupa nomor ponsel.
         expires_at:
           type: string
           format: date-time
+          description: Waktu kedaluwarsa hasil cek (7 hari).
+        details:
+          type: object
+          properties:
+            tarif:
+              type: string
+              description: Golongan tarif pelanggan PLN.
+            daya:
+              type: number
+              description: Daya pelanggan PLN dalam VA.
+          required:
+            - tarif
+            - daya
+          description: Opsional untuk token PLN prabayar. Hanya muncul jika tarif dan daya keduanya valid.
       required:
         - check_id
         - product_code
